@@ -1,0 +1,10 @@
+{
+    "name": "ricardo2712/hola-mundo",
+    "description": "Aplicación Hola Mundo en PHP con pruebas unitarias, Docker y CI/CD",
+    "require": {
+        "php": ">=8.1"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5"
+    }
+}
