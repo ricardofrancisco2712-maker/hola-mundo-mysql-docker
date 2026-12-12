@@ -1,3 +1,73 @@
+name: CI/CD - Pruebas + Docker Hub + Render
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+env:
+  IMAGE_NAME: ricardo2712/hola-mundo
+
+jobs:
+  test:
+    name: Instalar dependencias y ejecutar pruebas unitarias
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./hola-mundo-mysql-docker
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+
+      - name: Instalar dependencias
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Ejecutar prueba unitaria
+        run: vendor/bin/phpunit
+
+  build-and-push:
+    name: Construir y subir imagen a Docker Hub
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Iniciar sesión en Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Construir y subir imagen
+        uses: docker/build-push-action@v6
+        with:
+          context: ./hola-mundo-mysql-docker
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:latest
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
+
+  deploy:
+    name: Desplegar en Render (producción)
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Disparar despliegue con la API de Render
+        run: |
+          curl --fail -X POST "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID }}/deploys" \
+            -H "Accept: application/json" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
+            -d '{"imageUrl": "docker.io/${{ env.IMAGE_NAME }}:${{ github.sha }}"}'
 name: CI/CD - Docker Hub + Render
 
 on:
